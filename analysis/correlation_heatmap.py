@@ -403,7 +403,7 @@ def main():
 
     try:
         error_df = load_error_data()
-        data_dir = Path(r'C:\Users\Justin\SIP-git\schema-error-analysis\data')
+        data_dir = Path(__file__).resolve().parents[1] / "data"
         print(f"✅ Using data directory: {data_dir}")
     except FileNotFoundError as e:
         print(f"❌ {e}")

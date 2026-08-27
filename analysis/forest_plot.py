@@ -13,8 +13,9 @@ plt.rcParams['font.sans-serif'] = ['Arial', 'DejaVu Sans', 'Helvetica']
 # ------------------------------------------------------------
 # CONFIGURATION
 # ------------------------------------------------------------
-INPUT_CSV = Path("pipeline/outputs/family_sums.csv")
-OUTPUT_DIR = Path(".")
+INPUT_CSV = Path(__file__).resolve().parents[1] / "pipeline" / "outputs" / "family_sums.csv"
+OUTPUT_DIR = Path(__file__).resolve().parents[1] / "pipeline" / "outputs" / "visualizations" / "forest_plots"
+OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 # Characteristic families (as they appear in family_sums.csv)
 CHAR_FAMILIES = [

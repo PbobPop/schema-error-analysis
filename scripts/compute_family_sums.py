@@ -101,7 +101,16 @@ ERROR_FAMILIES = {
     ],
 }
 
-ID_COLS = ["row_id", "dataset", "model", "method"]
+# Columns the detector emits that are not (yet) assigned to an error family.
+# Authors must decide family membership; listing here only acknowledges the
+# column exists so orphan detection stays explicit. See DECISIONS_REQUIRED.md.
+INTENTIONALLY_EXCLUDED: list[str] = [
+    "python_code_count",  # binary CSV rename: python_code_wrapping_count
+    "wrong_nesting_depth_count",  # in binary CSV / paper Table 9; not in ERROR_FAMILIES
+    "wrong_field_names_count",
+    "trailing_commas_count",
+    "unescaped_quotes_count",
+]
 
 
 def all_family_member_columns() -> list[str]:

@@ -23,10 +23,9 @@ warnings.filterwarnings('ignore')
 # ------------------------------------------------------------
 # CONFIGURATION
 # ------------------------------------------------------------
-INPUT_CSV = Path(
-    r"C:\Users\Justin\SIP-git\schema-error-analysis\pipeline\outputs\family_sums.csv"
-)
-OUT_DIR = INPUT_CSV.parent / "visualizations" / "boxplots_pretty_final"
+REPO_ROOT = Path(__file__).resolve().parents[1]
+INPUT_CSV = REPO_ROOT / "pipeline" / "outputs" / "family_sums.csv"
+OUT_DIR = REPO_ROOT / "pipeline" / "outputs" / "visualizations" / "boxplots_pretty_final"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 CHAR_FAMILIES = [

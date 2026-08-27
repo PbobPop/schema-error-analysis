@@ -76,3 +76,14 @@ Definition choice for the paper: see `DECISIONS_REQUIRED.md` (unresolved).
 ## Phase 2 — correlations (re-check after Phase 4)
 
 ARQA Structural pin **+0.692** still holds after repairing the 24 rows (chars restored).
+
+## Phase 8 — figures
+
+Regenerated under `pipeline/outputs/visualizations/`:
+- `forest_plots/{ARQA,DeepJSONEval,SchemaToJSON}_forest_plot.png`
+- `boxplots_pretty_final/{ARQA,DeepJSONEval,SchemaToJSON}_boxplot.png`
+- `heatmaps/*_characteristic_heatmap.png` (still driven by stub per-run
+  `error_analysis.csv` files with ~5 rows — **not** the corrected family_sums;
+  Figures 7–9 from forest_plot are the authoritative corrected correlations)
+
+Box-plot medians now fall in tens–hundreds (not 10³–10⁵).
