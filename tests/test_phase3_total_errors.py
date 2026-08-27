@@ -1,10 +1,10 @@
-"""Phase 3: one canonical total_errors definition (DECISION REQUIRED on which paper uses)."""
+"""Phase 3: canonical total_errors (A2 resolved = family-sum, domain-specific out)."""
 from __future__ import annotations
 
 import pandas as pd
 import pytest
 
-from tests.conftest import COMBINED_ERROR_CSV, MERGED_CHARS_ERRORS_CSV
+from tests.conftest import COMBINED_ERROR_CSV, FAMILY_SUMS_CSV, MERGED_CHARS_ERRORS_CSV
 
 
 def test_domain_specific_inclusion_is_explicit():
@@ -20,49 +20,67 @@ def test_domain_specific_inclusion_is_explicit():
             "deepjson_type_errors": 0,
         }
     )
-    # No default: both keyword args required / both branches explicit
     with pytest.raises(TypeError):
         compute_total_errors(row)  # type: ignore[call-arg]
 
     without = compute_total_errors(row, include_domain_specific=False)
     with_ds = compute_total_errors(row, include_domain_specific=True)
-    assert without == 3  # 1 + 2 general
-    assert with_ds == 11  # +5 +3 domain-specific
+    assert without == 3  # canonical leaves only
+    assert with_ds == 11
 
 
-def test_table2_reproduces():
-    """Table 2 ARQA / DeepJSONEval cells from raw total_errors means by method."""
+def test_canonical_matches_family_sums():
+    from scripts.total_errors import (
+        add_canonical_total_errors,
+        canonical_total_errors,
+    )
+
+    fs = pd.read_csv(FAMILY_SUMS_CSV, dtype={"row_id": str}, nrows=20)
+    fs = add_canonical_total_errors(fs)
+    comb = pd.read_csv(COMBINED_ERROR_CSV, dtype={"row_id": str}, low_memory=False)
+    keys = ["row_id", "dataset", "model", "method"]
+    m = fs.merge(comb, on=keys, how="inner", suffixes=("_fs", ""))
+    for _, row in m.iterrows():
+        leaf_total = canonical_total_errors(row)
+        assert leaf_total == pytest.approx(float(row["total_errors_fs"]), abs=1e-6)
+
+
+def test_table2_reproduces_canonical():
+    """Table 2 from family-sum total_errors (A2)."""
     from scripts.total_errors import table2_means
 
-    means = table2_means(MERGED_CHARS_ERRORS_CSV)
+    means = table2_means(FAMILY_SUMS_CSV)
+    # Newly pinned after A2 (old paper Table 2 used raw incl. domain-specific)
     expected = {
-        ("ARQA", "few_shot"): 27.1,
-        ("ARQA", "nl_to_format"): 28.0,
-        ("ARQA", "zero_shot"): 28.0,
-        ("DeepJSONEval", "few_shot"): 20.1,
-        ("DeepJSONEval", "nl_to_format"): 8.9,
-        ("DeepJSONEval", "zero_shot"): 7.2,
+        ("ARQA", "few_shot"): 23.0,
+        ("ARQA", "nl_to_format"): 23.2,
+        ("ARQA", "zero_shot"): 23.6,
+        ("DeepJSONEval", "few_shot"): 16.4,
+        ("DeepJSONEval", "nl_to_format"): 7.6,
+        ("DeepJSONEval", "zero_shot"): 6.2,
+        ("SchemaToJSON", "few_shot"): 343.0,
+        ("SchemaToJSON", "nl_to_format"): 260.0,
+        ("SchemaToJSON", "zero_shot"): 311.5,
     }
     for key, exp in expected.items():
-        assert key in means
-        assert means[key] == pytest.approx(exp, abs=0.05)
+        assert means[key] == pytest.approx(exp, abs=0.05), f"{key}: {means.get(key)} != {exp}"
 
 
-def test_schematojson_table2_from_combined():
-    """SchemaToJSON Table 2 is mean raw total_errors from the combined CSV."""
-    from scripts.total_errors import table2_means_from_combined
-
-    means = table2_means_from_combined(COMBINED_ERROR_CSV, dataset="SchemaToJSON")
-    assert means["few_shot"] == pytest.approx(352.2, abs=0.05)
-    assert means["nl_to_format"] == pytest.approx(266.0, abs=0.05)
-    assert means["zero_shot"] == pytest.approx(319.7, abs=0.05)
+def test_merged_has_all_datasets():
+    """A3: canonical merged CSV includes SchemaToJSON."""
+    m = pd.read_csv(MERGED_CHARS_ERRORS_CSV, dtype={"row_id": str}, usecols=["dataset"])
+    counts = m["dataset"].value_counts().to_dict()
+    assert counts.get("ARQA") == 6420
+    assert counts.get("DeepJSONEval") == 3156
+    assert counts.get("SchemaToJSON") == 6000
+    assert len(m) == 15_576
 
 
 def test_total_errors_definition_is_consistent():
-    """Every entry point must return the same value for the same row + flag."""
     from scripts.total_errors import (
         compute_total_errors,
         total_errors_from_error_dict,
+        canonical_total_errors,
     )
 
     errors = {
@@ -71,24 +89,6 @@ def test_total_errors_definition_is_consistent():
         "schematojson_cell_value_errors": 7,
     }
     series = pd.Series(errors)
-    a = compute_total_errors(series, include_domain_specific=True)
-    b = total_errors_from_error_dict(errors, include_domain_specific=True)
-    assert a == b == 12
-    c = compute_total_errors(series, include_domain_specific=False)
-    d = total_errors_from_error_dict(errors, include_domain_specific=False)
-    assert c == d == 5
-
-
-@pytest.mark.xfail(
-    reason=(
-        "DECISION REQUIRED: paper §5.3 describes binarized total_errors while "
-        "Table 2 uses raw leaf counts. Authors must choose; do not resolve here."
-    ),
-    strict=True,
-)
-def test_paper_metric_choice_unresolved():
-    """Placeholder that must remain xfail until authors pick a definition."""
-    raise AssertionError(
-        "Unresolved: use binary (§5.3), raw leaf counts (Table 2), "
-        "or family-sum total_errors (figures)?"
-    )
+    assert canonical_total_errors(series) == 5
+    assert compute_total_errors(series, include_domain_specific=False) == 5
+    assert total_errors_from_error_dict(errors, include_domain_specific=True) == 12

@@ -112,6 +112,8 @@ INTENTIONALLY_EXCLUDED: list[str] = [
     "unescaped_quotes_count",
 ]
 
+ID_COLS = ["row_id", "dataset", "model", "method"]
+
 
 def all_family_member_columns() -> list[str]:
     cols: list[str] = []
@@ -179,6 +181,9 @@ def compute_family_sums(df: pd.DataFrame) -> pd.DataFrame:
         result[f"{fam}_sum"] = work[cols].sum(axis=1)
     for fam, cols in ERROR_FAMILIES.items():
         result[f"{fam}_sum"] = work[cols].sum(axis=1)
+    # A2 canonical total_errors: sum of the five error-family sums
+    err_sum_cols = [f"{fam}_sum" for fam in ERROR_FAMILIES]
+    result["total_errors"] = result[err_sum_cols].sum(axis=1)
     return result
 
 

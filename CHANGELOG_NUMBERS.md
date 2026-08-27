@@ -51,19 +51,36 @@ Paper claim about pooled vs within is under revision; no direction asserted in t
 
 ## Phase 3 — Table 2 / total_errors
 
-| cell | old (paper) | new (source) | notes |
-|---|---|---|---|
-| ARQA × few_shot | 27.1 | **27.1** | full 535 instances; 27.2 was the 533-instance (sci-notation) artefact |
-| ARQA × nl_to_format | 28.0 | 28.0 | unchanged |
-| ARQA × zero_shot | 28.0 | 28.0 | unchanged |
-| DeepJSONEval × few_shot | 20.1 | 20.1 | unchanged |
-| DeepJSONEval × nl_to_format | 8.9 | 8.9 | unchanged |
-| DeepJSONEval × zero_shot | 7.2 | 7.2 | unchanged |
-| SchemaToJSON × few_shot | 352.2 | **352.2** | provenance: combined CSV method mean |
-| SchemaToJSON × nl_to_format | 266.0 | **266.0** | same |
-| SchemaToJSON × zero_shot | 319.7 | **319.7** | same |
+**A2 resolved:** Table 2 now uses family-sum `total_errors` (domain-specific out).
 
-Definition choice for the paper: see `DECISIONS_REQUIRED.md` (unresolved).
+| cell | old (raw incl. domain-specific) | new (canonical family-sum) | notes |
+|---|---|---|---|
+| ARQA × few_shot | 27.1 | **23.0** | |
+| ARQA × nl_to_format | 28.0 | **23.2** | |
+| ARQA × zero_shot | 28.0 | **23.6** | |
+| DeepJSONEval × few_shot | 20.1 | **16.4** | |
+| DeepJSONEval × nl_to_format | 8.9 | **7.6** | |
+| DeepJSONEval × zero_shot | 7.2 | **6.2** | |
+| SchemaToJSON × few_shot | 352.2 | **343.0** | |
+| SchemaToJSON × nl_to_format | 266.0 | **260.0** | |
+| SchemaToJSON × zero_shot | 319.7 | **311.5** | |
+
+§5.3 should say: leaf counts in the five families are summed to `total_errors`;
+rates are `1{total_errors>0}`. Do not claim Table 2 is binarized.
+
+## Mechanical / semantic (abstract)
+
+See `reports/mechanical_semantic_correlation.md`.
+
+| analysis | mechanical × Complexity | semantic × Complexity |
+|---|---|---|
+| Pooled **binary** (normalized) | +0.120 | +0.137 |
+| Pooled **count** (confounded by STJ size) | +0.877 | +0.868 |
+| DeepJSONEval binary | +0.107 | **+0.274** |
+
+**Abstract:** do not contrast mechanical vs semantic sharply on Complexity
+(binary pooled nearly equal). Prefer per-dataset claims; delete the pooling
+paragraph that inverts under corrected sums.
 
 ## Phase 4 — instance / row counts
 

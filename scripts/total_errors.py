@@ -1,8 +1,16 @@
-"""Canonical total_errors computation for analysis consumers.
+"""Canonical total_errors for analysis consumers.
 
-DECISION REQUIRED (see DECISIONS_REQUIRED.md): the paper currently mixes
-binarized (§5.3) and raw (Table 2) definitions. This module exposes both
-inclusion modes explicitly; it does not choose for the paper.
+RESOLVED (A2): ``total_errors`` is the sum of the five general error-family
+member leaves defined in ``scripts.compute_family_sums.ERROR_FAMILIES``.
+
+- Domain-specific leaves (``arqa_*``, ``schematojson_*`` / ``s2j_*``,
+  ``deepjson_*`` / ``dj_*``) are **excluded**.
+- Orphan general leaves listed in ``INTENTIONALLY_EXCLUDED`` are **excluded**
+  until taxonomy (A6) assigns them.
+- Binarized §5.3 rates are derived from this count via ``binarize_total``
+  (1 iff total_errors > 0), not a separate leaf-sum definition.
+
+See DECISIONS_REQUIRED.md §A2.
 """
 from __future__ import annotations
 
@@ -11,32 +19,14 @@ from typing import Mapping
 
 import pandas as pd
 
-# General (taxonomy) leaf counts — excludes dataset-specific detectors.
-GENERAL_ERROR_COLUMNS = [
-    "truncated_count",
-    "repetition_count",
-    "empty_response_count",
-    "invalid_json_syntax_count",
-    "backslash_issues_count",
-    "markdown_code_fence_count",
-    "explanatory_text_count",
-    "hallucinated_fields_count",
-    "missing_fields_count",
-    "wrong_nesting_count",
-    "wrong_types_count",
-    "wrong_order_count",
-    "incorrect_values_count",
-    "placeholder_values_count",
-    "longer_shorter_count",
-    "different_language_count",
-    # Present in combined/binary CSVs but not always in ERROR_FAMILIES:
-    "wrong_nesting_depth_count",
-    "python_code_wrapping_count",
-    "python_code_count",
-    "wrong_field_names_count",
-    "trailing_commas_count",
-    "unescaped_quotes_count",
+from scripts.compute_family_sums import ERROR_FAMILIES
+
+# Flattened member list — the sole source of truth for canonical totals.
+CANONICAL_ERROR_LEAVES: list[str] = [
+    c for cols in ERROR_FAMILIES.values() for c in cols
 ]
+
+ERROR_FAMILY_SUM_COLS = [f"{fam}_sum" for fam in ERROR_FAMILIES]
 
 DOMAIN_SPECIFIC_PREFIXES = (
     "schematojson_",
@@ -66,32 +56,31 @@ def compute_total_errors(
     *,
     include_domain_specific: bool,
 ) -> float:
-    """Sum positive numeric error fields on a row.
+    """Sum error leaves on a row.
 
-    ``include_domain_specific`` has no default — callers must choose.
+    Canonical paper path: ``include_domain_specific=False`` and only leaves in
+    ``CANONICAL_ERROR_LEAVES`` (equivalent to family-sum total).
+    ``include_domain_specific=True`` is retained for detector-parity audits.
     """
-    total = 0.0
-    items = row.items() if hasattr(row, "items") else row.iteritems()  # type: ignore[union-attr]
-    for key, value in items:
-        key_s = str(key)
-        if key_s in {"row_id", "dataset", "model", "method", "total_errors"}:
-            continue
-        if not include_domain_specific and _is_domain_specific(key_s):
-            continue
-        if include_domain_specific:
-            # Sum all positive numeric error-like fields (detector save_csv semantics)
-            if key_s.endswith("_count") or _is_domain_specific(key_s) or key_s.endswith("_errors"):
-                total += _positive_numeric(value)
-            elif isinstance(value, (int, float)) and key_s not in {
-                "gold_json_length",
-            }:
-                # Fall through for plain numeric error leaves without suffix
-                pass
-        else:
-            if key_s in GENERAL_ERROR_COLUMNS or (
-                key_s.endswith("_count") and not _is_domain_specific(key_s)
+    if include_domain_specific:
+        total = 0.0
+        items = row.items() if hasattr(row, "items") else []
+        for key, value in items:
+            key_s = str(key)
+            if key_s in {"row_id", "dataset", "model", "method", "total_errors"}:
+                continue
+            if (
+                key_s.endswith("_count")
+                or _is_domain_specific(key_s)
+                or key_s.endswith("_errors")
             ):
                 total += _positive_numeric(value)
+        return total
+
+    total = 0.0
+    for leaf in CANONICAL_ERROR_LEAVES:
+        if leaf in row.index if hasattr(row, "index") else leaf in row:  # type: ignore[operator]
+            total += _positive_numeric(row[leaf])  # type: ignore[index]
     return total
 
 
@@ -100,29 +89,53 @@ def total_errors_from_error_dict(
     *,
     include_domain_specific: bool,
 ) -> float:
-    """Same definition as compute_total_errors; entry point for detector dicts."""
     return compute_total_errors(errors, include_domain_specific=include_domain_specific)
 
 
-def _method_means(df: pd.DataFrame, dataset: str) -> dict[str, float]:
-    sub = df[df["dataset"] == dataset].copy()
-    sub["total_errors"] = pd.to_numeric(sub["total_errors"], errors="coerce")
-    sub = sub.dropna(subset=["total_errors"])
-    # Drop "not valid" style rows already coerced to NaN
-    out: dict[str, float] = {}
-    for method, grp in sub.groupby("method"):
-        out[str(method)] = float(grp["total_errors"].mean())
+def canonical_total_errors(row: Mapping[str, object] | pd.Series) -> float:
+    """A2 canonical definition: family-member sum, domain-specific excluded."""
+    return compute_total_errors(row, include_domain_specific=False)
+
+
+def canonical_total_from_family_sums(row: Mapping[str, object] | pd.Series) -> float:
+    """Same canonical total when the row already has ``*_sum`` family columns."""
+    return float(sum(_positive_numeric(row.get(c, 0)) for c in ERROR_FAMILY_SUM_COLS))  # type: ignore[arg-type]
+
+
+def binarize_total(total: float) -> int:
+    """§5.3 rate form: 1 iff the canonical count is positive."""
+    return int(_positive_numeric(total) > 0)
+
+
+def add_canonical_total_errors(df: pd.DataFrame) -> pd.DataFrame:
+    """Attach ``total_errors`` using family-sum columns when present, else leaves."""
+    out = df.copy()
+    if all(c in out.columns for c in ERROR_FAMILY_SUM_COLS):
+        out["total_errors"] = out[ERROR_FAMILY_SUM_COLS].apply(
+            pd.to_numeric, errors="coerce"
+        ).fillna(0).sum(axis=1)
+    else:
+        out["total_errors"] = out.apply(canonical_total_errors, axis=1)
     return out
 
 
-def table2_means(merged_csv: Path | str) -> dict[tuple[str, str], float]:
-    """Reproduce Table 2 cells for ARQA / DeepJSONEval from merged raw totals."""
-    df = pd.read_csv(merged_csv, dtype={"row_id": str}, low_memory=False)
+def _method_means(df: pd.DataFrame, dataset: str, col: str = "total_errors") -> dict[str, float]:
+    sub = df[df["dataset"] == dataset].copy()
+    sub[col] = pd.to_numeric(sub[col], errors="coerce")
+    sub = sub.dropna(subset=[col])
+    return {str(m): float(g[col].mean()) for m, g in sub.groupby("method")}
+
+
+def table2_means(
+    family_sums_csv: Path | str,
+) -> dict[tuple[str, str], float]:
+    """Table 2 from canonical family-sum ``total_errors`` (all three datasets)."""
+    df = pd.read_csv(family_sums_csv, dtype={"row_id": str})
+    df = add_canonical_total_errors(df)
     result: dict[tuple[str, str], float] = {}
-    for dataset in ("ARQA", "DeepJSONEval"):
-        means = _method_means(df, dataset)
-        for method, val in means.items():
-            result[(dataset, method)] = round(val, 1) if method == "few_shot" and dataset == "ARQA" else round(val, 1)
+    for dataset in ("ARQA", "DeepJSONEval", "SchemaToJSON"):
+        for method, val in _method_means(df, dataset).items():
+            result[(dataset, method)] = round(val, 1)
     return result
 
 
@@ -131,7 +144,7 @@ def table2_means_from_combined(
     *,
     dataset: str,
 ) -> dict[str, float]:
-    """SchemaToJSON (and others) Table 2 means from the combined error CSV."""
+    """Table 2 for one dataset from leaf CSV using the canonical leaf set."""
     df = pd.read_csv(combined_csv, dtype={"row_id": str}, low_memory=False)
-    means = _method_means(df, dataset)
-    return {m: round(v, 1) for m, v in means.items()}
+    df = add_canonical_total_errors(df)
+    return {m: round(v, 1) for m, v in _method_means(df, dataset).items()}
