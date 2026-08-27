@@ -41,9 +41,9 @@ def _load_joined() -> pd.DataFrame:
 
 
 def test_family_sums_row_count():
-    """Pin committed row count until Phase 4 establishes the corrected total."""
+    """Pin to combined error CSV row count (includes the 24 ARQA rows lost in the old merge)."""
     fs = pd.read_csv(FAMILY_SUMS_CSV, dtype={"row_id": str})
-    assert len(fs) == 15_552
+    assert len(fs) == 15_576
 
 
 def test_error_family_sums_are_numeric_sums():
@@ -95,15 +95,11 @@ def test_family_sums_no_string_concatenation():
 
 def test_all_family_member_columns_are_numeric_dtype():
     """Root cause: object dtype makes DataFrame.sum(axis=1) concatenate."""
-    from scripts.compute_family_sums import (
-        ERROR_FAMILIES as SRC_FAMILIES,
-        coerce_family_columns,
-    )
+    from scripts.compute_family_sums import coerce_family_columns
 
-    # Build a minimal frame with object-dtype string counts (the bug input shape)
-    cols = SRC_FAMILIES["Schema_Error"]
+    cols = ERROR_FAMILIES["Schema_Error"]
     raw = pd.DataFrame({c: ["0", "4", "0", "0", "0"] for c in cols})
-    coerced = coerce_family_columns(raw, SRC_FAMILIES)
+    coerced = coerce_family_columns(raw, {"Schema_Error": cols})
     for c in cols:
         assert pd.api.types.is_numeric_dtype(coerced[c]), (
             f"{c} dtype={coerced[c].dtype} is not numeric after coercion"
