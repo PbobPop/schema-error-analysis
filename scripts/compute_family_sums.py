@@ -69,6 +69,19 @@ ERROR_FAMILIES = {
 # Identifier columns to keep
 ID_COLS = ["row_id", "dataset", "model", "method"]
 
+
+def coerce_family_columns(
+    df: pd.DataFrame,
+    families: dict[str, list[str]],
+) -> pd.DataFrame:
+    """Return a copy with family member columns coerced to numeric.
+
+    Intentionally incomplete until Phase 1 fix: currently a no-op so tests
+    pin the object-dtype root cause.
+    """
+    return df.copy()
+
+
 # ------------------------------------------------------------
 # MAIN
 # ------------------------------------------------------------
