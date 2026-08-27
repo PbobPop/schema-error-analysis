@@ -51,7 +51,19 @@ Paper claim about pooled vs within is under revision; no direction asserted in t
 
 ## Phase 3 — Table 2 / total_errors
 
-_(populated after Phase 3)_
+| cell | old (paper) | new (source) | notes |
+|---|---|---|---|
+| ARQA × few_shot | 27.1 | **27.2** | paper stale/rounding; merged raw mean |
+| ARQA × nl_to_format | 28.0 | 28.0 | unchanged |
+| ARQA × zero_shot | 28.0 | 28.0 | unchanged |
+| DeepJSONEval × few_shot | 20.1 | 20.1 | unchanged |
+| DeepJSONEval × nl_to_format | 8.9 | 8.9 | unchanged |
+| DeepJSONEval × zero_shot | 7.2 | 7.2 | unchanged |
+| SchemaToJSON × few_shot | 352.2 | **352.2** | provenance: combined CSV method mean |
+| SchemaToJSON × nl_to_format | 266.0 | **266.0** | same |
+| SchemaToJSON × zero_shot | 319.7 | **319.7** | same |
+
+Definition choice for the paper: see `DECISIONS_REQUIRED.md` (unresolved).
 
 ## Phase 4 — instance / row counts
 
