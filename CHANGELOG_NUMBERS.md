@@ -53,7 +53,7 @@ Paper claim about pooled vs within is under revision; no direction asserted in t
 
 | cell | old (paper) | new (source) | notes |
 |---|---|---|---|
-| ARQA × few_shot | 27.1 | **27.2** | paper stale/rounding; merged raw mean |
+| ARQA × few_shot | 27.1 | **27.1** | full 535 instances; 27.2 was the 533-instance (sci-notation) artefact |
 | ARQA × nl_to_format | 28.0 | 28.0 | unchanged |
 | ARQA × zero_shot | 28.0 | 28.0 | unchanged |
 | DeepJSONEval × few_shot | 20.1 | 20.1 | unchanged |
@@ -67,4 +67,12 @@ Definition choice for the paper: see `DECISIONS_REQUIRED.md` (unresolved).
 
 ## Phase 4 — instance / row counts
 
-_(populated after Phase 4)_
+| quantity | old | new | notes |
+|---|---|---|---|
+| ARQA instances | 533 (merged/family_sums) / paper 535 | **535** | `76938134e1`, `08554587e5` repaired from `7.69E+08` / `8.55E+11` |
+| Total analysis rows | 15,552 | **15,576** | matches combined; paper's 15,576 was correct |
+| `full_merged_...` rows | 9,552 (ARQA+DJE only) | **15,576** (all three datasets) | SchemaToJSON restored |
+
+## Phase 2 — correlations (re-check after Phase 4)
+
+ARQA Structural pin **+0.692** still holds after repairing the 24 rows (chars restored).

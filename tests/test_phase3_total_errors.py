@@ -36,7 +36,7 @@ def test_table2_reproduces():
 
     means = table2_means(MERGED_CHARS_ERRORS_CSV)
     expected = {
-        ("ARQA", "few_shot"): 27.2,
+        ("ARQA", "few_shot"): 27.1,
         ("ARQA", "nl_to_format"): 28.0,
         ("ARQA", "zero_shot"): 28.0,
         ("DeepJSONEval", "few_shot"): 20.1,

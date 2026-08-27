@@ -26,8 +26,8 @@ PINNED_CORRELATIONS = {
 # Newly pinned after recompute on corrected family_sums (flag in report).
 # Structural is constant 0 for DeepJSONEval / SchemaToJSON in current char merge.
 DISCOVERED_CORRELATIONS = {
-    ("ARQA", "Complexity_sum"): 0.583,
-    ("ARQA", "ValueTypes_sum"): 0.096,
+    ("ARQA", "Complexity_sum"): 0.581,
+    ("ARQA", "ValueTypes_sum"): 0.097,
     ("ARQA", "Structural_sum"): 0.692,
     ("DeepJSONEval", "Complexity_sum"): 0.285,
     ("DeepJSONEval", "ValueTypes_sum"): 0.172,
@@ -41,16 +41,10 @@ CHAR_SUM_COLS = ["Complexity_sum", "ValueTypes_sum", "Structural_sum"]
 
 
 def _load_family_sums_for_corr() -> pd.DataFrame:
-    """Load family_sums; drop ARQA rows with sci-notation-corrupted row_ids.
-
-    Those 24 rows have zero-filled characteristics from a failed join and bias
-    ARQA Structural toward the brief's pre-Phase-4 figure; excluding them
-    recovers the verified +0.692 pin.
-    """
+    """Load corrected family_sums for Figures 7–9 correlations."""
     df = pd.read_csv(FAMILY_SUMS_CSV, dtype={"row_id": str})
     df["total_errors"] = df[ERROR_SUM_COLS].sum(axis=1)
-    sci = df["row_id"].str.contains(r"E\+", case=False, na=False)
-    return df.loc[~sci].copy()
+    return df
 
 
 def _corr(df: pd.DataFrame, char: str) -> float | None:

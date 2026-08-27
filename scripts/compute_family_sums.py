@@ -186,7 +186,10 @@ def _schema_to_json_chars() -> pd.DataFrame:
 
 def build_merged_input() -> pd.DataFrame:
     """Build an all-dataset frame: combined errors + characteristic columns."""
+    from scripts.merge_characteristics_errors import repair_row_ids
+
     errors = pd.read_csv(COMBINED_ERROR_CSV, dtype={"row_id": str}, low_memory=False)
+    errors = repair_row_ids(errors)
 
     char_frames: list[pd.DataFrame] = []
 
@@ -194,17 +197,17 @@ def build_merged_input() -> pd.DataFrame:
         merged = pd.read_csv(
             MERGED_CHARS_ERRORS_CSV, dtype={"row_id": str}, low_memory=False
         )
+        merged = repair_row_ids(merged)
         char_cols = [
             c
             for cols in CHAR_FAMILIES.values()
             for c in cols
             if c in merged.columns
         ]
-        arqa_dje = merged.loc[
-            merged["dataset"].isin(["ARQA", "DeepJSONEval"]),
-            ID_COLS + char_cols,
-        ].drop_duplicates(ID_COLS)
-        char_frames.append(arqa_dje)
+        # Prefer instance-level chars from the full merge when present
+        keep = [c for c in ID_COLS + char_cols if c in merged.columns]
+        subset = merged[keep].drop_duplicates(ID_COLS)
+        char_frames.append(subset)
 
     if SCHEMA_TO_JSON_CSV.exists():
         stj_chars = _schema_to_json_chars()
