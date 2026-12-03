@@ -1,0 +1,5 @@
+vllm==0.10.1.1
+pandas
+pyyaml
+huggingface_hub
+hf_transfer

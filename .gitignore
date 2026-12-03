@@ -130,6 +130,7 @@ temp/
 reports/eacl_revision/canonical_generations.parquet
 reports/eacl_revision/**/canonical_generations.parquet
 #pipeline/outputs/
+pipeline/outputs_review_smoke/
 
 # Optional: uncomment if generated outputs should not be committed
 # data/*_final.csv
