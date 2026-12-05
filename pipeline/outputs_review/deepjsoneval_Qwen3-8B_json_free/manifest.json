@@ -1,0 +1,36 @@
+{
+  "run_id": "review_deepjsoneval_Qwen3-8B_json_free",
+  "updated_at": "2026-12-05T19:18:56.777528+00:00",
+  "dataset": "DeepJSONEval",
+  "model": "Qwen/Qwen3-8B",
+  "model_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+  "condition": "json_free",
+  "method": "zero_shot",
+  "engine": "vllm",
+  "dtype": "float16",
+  "max_model_len": 24576,
+  "generation_config": {
+    "temperature": 0,
+    "max_new_tokens": 4096
+  },
+  "guided_decoding": null,
+  "chat_template_kwargs": {
+    "tokenize": false,
+    "add_generation_prompt": true,
+    "enable_thinking": false
+  },
+  "versions": {
+    "python": "3.12.3",
+    "vllm": "0.10.1.1",
+    "transformers": "4.57.3",
+    "torch": "2.7.1+cu126",
+    "xgrammar": null,
+    "gpu": "NVIDIA A100 80GB PCIe"
+  },
+  "total_rows": 263,
+  "completed_rows": 263,
+  "failed_rows": 0,
+  "finish_reasons": {
+    "stop": 263
+  }
+}

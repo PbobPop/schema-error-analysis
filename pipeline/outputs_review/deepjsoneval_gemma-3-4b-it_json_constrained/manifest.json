@@ -1,0 +1,36 @@
+{
+  "run_id": "review_deepjsoneval_gemma-3-4b-it_json_constrained",
+  "updated_at": "2026-12-05T22:01:29.513913+00:00",
+  "dataset": "DeepJSONEval",
+  "model": "google/gemma-3-4b-it",
+  "model_revision": "093f9f388b31de276ce2de164bdc2081324b9767",
+  "condition": "json_constrained",
+  "method": "zero_shot",
+  "engine": "vllm",
+  "dtype": "bfloat16",
+  "max_model_len": 24576,
+  "generation_config": {
+    "temperature": 0,
+    "max_new_tokens": 4096
+  },
+  "guided_decoding": "row JSON Schema, disable_any_whitespace=True",
+  "chat_template_kwargs": {
+    "tokenize": false,
+    "add_generation_prompt": true
+  },
+  "versions": {
+    "python": "3.12.3",
+    "vllm": "0.10.1.1",
+    "transformers": "4.57.3",
+    "torch": "2.7.1+cu126",
+    "xgrammar": null,
+    "gpu": "NVIDIA A100 80GB PCIe"
+  },
+  "total_rows": 263,
+  "completed_rows": 263,
+  "failed_rows": 0,
+  "finish_reasons": {
+    "length": 262,
+    "stop": 1
+  }
+}
