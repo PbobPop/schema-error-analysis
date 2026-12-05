@@ -1,4 +1,6 @@
 vllm==0.10.1.1
+# Last 4.x release. Transformers 5 drops tokenizer attributes vLLM 0.10.1.1 still reads.
+transformers==4.57.3
 pandas
 pyyaml
 huggingface_hub

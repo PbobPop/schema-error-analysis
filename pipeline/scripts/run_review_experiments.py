@@ -101,10 +101,87 @@ def model_dtype(model):
     return 'bfloat16' if 'gemma-3' in model.lower() else 'float16'
 
 
+def install_gemma3_rope_hotfix():
+    # Transformers >= 5 nests Gemma 3 RoPE by layer type and aliases that dict
+    # as rope_scaling. vLLM 0.10.1.1 rejects any rope_scaling without a top-level
+    # rope_type. Flatten it back to the single linear scaling this release
+    # applies: global factor 8 at theta 1e6, sliding layers unscaled at 1e4.
+    import vllm.transformers_utils.config as rope_config
+
+    if getattr(rope_config.patch_rope_scaling, '_gemma3_hotfix', False):
+        return
+
+    def patch_rope_scaling(config):
+        text_config = getattr(config, 'text_config', None)
+        if text_config is not None:
+            patch_rope_scaling(text_config)
+        rope_scaling = getattr(config, 'rope_scaling', None)
+        if isinstance(rope_scaling, dict) and 'rope_type' not in rope_scaling and 'type' not in rope_scaling:
+            full = rope_scaling.get('full_attention')
+            if isinstance(full, dict):
+                sliding = rope_scaling.get('sliding_attention')
+                sliding = sliding if isinstance(sliding, dict) else {}
+                theta = float(full.get('rope_theta') or getattr(config, 'rope_theta', None) or 1_000_000.0)
+                local = float(sliding.get('rope_theta') or getattr(config, 'rope_local_base_freq', None) or 10_000.0)
+                flat = {
+                    'rope_type': full.get('rope_type') or full.get('type') or 'linear',
+                    'factor': full.get('factor', 8.0),
+                    'rope_theta': theta,
+                }
+                for name, value in (('rope_theta', theta), ('rope_local_base_freq', local)):
+                    try:
+                        setattr(config, name, value)
+                    except (AttributeError, TypeError, ValueError):
+                        object.__setattr__(config, name, value)
+                try:
+                    config.rope_scaling = dict(flat)
+                except (AttributeError, TypeError, ValueError):
+                    rope_scaling.clear()
+                    rope_scaling.update(flat)
+                rope_scaling = getattr(config, 'rope_scaling', None)
+                print(f'Gemma3 RoPE hotfix: {flat["rope_type"]} factor {flat["factor"]}, '
+                      f'theta {theta:g}, sliding theta {local:g}')
+            elif 'factor' in rope_scaling:
+                rope_scaling['rope_type'] = 'linear'
+            else:
+                print('Gemma3 RoPE hotfix: unexpected rope_scaling keys:', sorted(rope_scaling))
+        if rope_scaling is not None:
+            rope_config.patch_rope_scaling_dict(rope_scaling)
+
+    patch_rope_scaling._gemma3_hotfix = True
+    rope_config.patch_rope_scaling = patch_rope_scaling
+
+
+def install_detokenizer_prefix_hotfix():
+    # vLLM 0.10.1.1 resets DecodeStream only when the error text is exactly
+    # "Invalid prefix encountered". tokenizers 0.22 appends the token id and
+    # both strings, so the reset never runs and generate() discards the
+    # completion. The Gemma rerun applied this same edit on the pod, in
+    # vllm/v1/engine/detokenizer.py (upstream vLLM PR 24159).
+    from tokenizers.decoders import DecodeStream
+    from vllm.v1.engine.detokenizer import FastIncrementalDetokenizer
+
+    if getattr(FastIncrementalDetokenizer._protected_step, '_prefix_hotfix', False):
+        return
+
+    def _protected_step(self, next_token_id):
+        try:
+            return self.stream.step(self.tokenizer, next_token_id)
+        except Exception as exc:
+            if not str(exc).startswith('Invalid prefix encountered'):
+                raise
+            self.stream = DecodeStream(skip_special_tokens=self.skip_special_tokens)
+            return self.stream.step(self.tokenizer, next_token_id)
+
+    _protected_step._prefix_hotfix = True
+    FastIncrementalDetokenizer._protected_step = _protected_step
+
+
 def load_engine(args):
     from transformers import AutoTokenizer
     from vllm import LLM
 
+    install_detokenizer_prefix_hotfix()
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     engine_kwargs = dict(
         model=args.model,
@@ -115,6 +192,7 @@ def load_engine(args):
     )
     if 'gemma-3' in args.model.lower():
         engine_kwargs['limit_mm_per_prompt'] = {'image': 0}
+        install_gemma3_rope_hotfix()
     return tokenizer, LLM(**engine_kwargs)
 
 

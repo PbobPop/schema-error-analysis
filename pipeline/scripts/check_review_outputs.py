@@ -32,10 +32,20 @@ def main():
                 path = root / f'{dataset.lower()}_{model}_{condition}' / 'responses.jsonl'
                 latest = {}
                 if path.exists():
-                    for line in path.read_text(encoding='utf-8').splitlines():
-                        if line.strip():
+                    # Split on \\n only. splitlines() also breaks on U+2028 and
+                    # U+2029, which json.dumps leaves inside a string and which
+                    # Gemma emits. That cuts one record into an unterminated line.
+                    lines = path.read_text(encoding='utf-8').split('\n')
+                    for index, line in enumerate(lines):
+                        if not line.strip():
+                            continue
+                        try:
                             item = json.loads(line)
-                            latest[item['row_id']] = item
+                        except json.JSONDecodeError:
+                            if index == len(lines) - 1:
+                                continue
+                            raise
+                        latest[item['row_id']] = item
                 done = sum(r.get('error') is None for r in latest.values())
                 errors = len(latest) - done
                 reasons = Counter(r.get('finish_reason') for r in latest.values())

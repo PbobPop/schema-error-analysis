@@ -134,7 +134,7 @@ ls -lh /workspace/review_outputs.tgz
 
 You should see a file of roughly 50 to 200 MB.
 
-**6.2.** In JupyterLab's file browser (left panel), click the folder icon, navigate up to `/workspace` (click the folder name at the top of the panel until you see `review_outputs.tgz`). **Right-click `review_outputs.tgz` > Download.** Save it on your PC.
+**6.2.** In JupyterLab's file browser (left panel), click the folder icon, navigate up to `/workspace` (click the folder name at the top of the panel until you see `review_outputs.tgz`). **Right-click** `review_outputs.tgz` **> Download.** Save it on your PC.
 
 > If the browser download fails (large file): on the pod run `runpodctl send /workspace/review_outputs.tgz` (runpodctl comes preinstalled on RunPod pods). It prints a code like `runpodctl receive 1234-abcd-...`. Install runpodctl on your PC (https://github.com/runpod/runpodctl/releases, Windows .exe) and run that receive command in PowerShell.
 
@@ -144,6 +144,8 @@ You should see a file of roughly 50 to 200 MB.
 tar -xzf review_outputs.tgz
 python pipeline/scripts/check_review_outputs.py
 ```
+
+On a Mac, `python` is not installed. Use `python3 pipeline/scripts/check_review_outputs.py` instead.
 
 You should see the same `36 of 36 runs complete.` on your PC.
 
@@ -155,12 +157,26 @@ You should see the pod disappear from the list, and the hourly charge stop under
 
 ## Step 8: save the outputs in the repository
 
-The archived generations are committed to the repository, so commit these too:
+The archived generations are committed to the repository, so commit these too. Run this on your PC, in the repository folder, after step 6.3. This commit is the results only.
 
 ```powershell
 git add pipeline/outputs_review
 git commit -m "Add reviewer-response format-control generations"
 git push origin codex/eacl-revision
 ```
+
+## Step 9: save the run fixes in the repository
+
+Step 8 does not include the code. The two vLLM edits on the pod were made inside the virtualenv (`vllm/v1/engine/detokenizer.py` and `vllm/transformers_utils/config.py`). Those files are not part of this repository, and `git add` will not see them. The same behavior is in the scripts below, which is what a later reader opens.
+
+Do this on your PC after step 8, still in the repository folder. Do not copy files out of the pod's virtualenv.
+
+```powershell
+git add pipeline/scripts/run_review_experiments.py pipeline/scripts/check_review_outputs.py pipeline/requirements-vllm.txt reports/review_response/04_paper_reframing.md reports/review_response/05_writing_revisions.md reports/review_response/02_rerun_format_control.md
+git commit -m "Record the vLLM fixes used for the format-control runs"
+git push origin codex/eacl-revision
+```
+
+`run_review_experiments.py` holds both engine fixes: the Gemma RoPE flatten, and the decode-stream reset. `check_review_outputs.py` reads each output line on newline only, so a Unicode line separator inside a response does not break the progress table. `requirements-vllm.txt` pins Transformers 4.57.3. The two writing notes say how to mention the Gemma rerun in the methods section.
 
 Next: `03_offline_analyses.md`.
